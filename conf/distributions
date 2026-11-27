@@ -1,0 +1,18 @@
+# reprepro configuration of the GoSpot apt repository (scripts/build-repo.sh).
+# No SignWith: build-repo.sh signs every Release itself, so a passphrase can be
+# given non-interactively. Keep the Codename list in step with SUITES in
+# repo.conf.
+
+Origin: GoSpot
+Label: GoSpot
+Codename: bookworm
+Architectures: armhf
+Components: main
+Description: GoSpot packages for Raspberry Pi OS Bookworm (armhf)
+
+Origin: GoSpot
+Label: GoSpot
+Codename: trixie
+Architectures: armhf
+Components: main
+Description: GoSpot packages for Raspberry Pi OS Trixie (armhf)

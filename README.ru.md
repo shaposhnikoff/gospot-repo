@@ -14,24 +14,10 @@ Pages:
 
 Raspberry Pi OS **Bookworm** и **Trixie**, `armhf`.
 
-> **Статус: настраивается** (пункт бэклога APT-01 в gospot-radio). До первой
-> публикации ставьте `.deb` из
+> **Статус: готов, ещё не опубликован** (пункт бэклога APT-01 в
+> gospot-radio). Workflow и скрипты на месте; сайт появится после разовой
+> [настройки владельцем](#настройка-владельцем). До этого ставьте `.deb` из
 > [релизов gospot-radio](https://github.com/shaposhnikoff/gospot-radio/releases).
-
-## Как это работает
-
-Workflow в этом репозитории собирает сайт из публичных релизов
-`gospot-radio`; права на запись туда ему не нужны:
-
-1. Он запускается по расписанию, вручную и по `repository_dispatch`, который
-   отправляет релиз `gospot-radio`.
-2. Он скачивает пакеты всех релизов, сверяет их `SHA256SUMS` и собирает
-   `dists/bookworm` и `dists/trixie` через `reprepro`. Старые версии остаются
-   доступными для отката.
-3. Он подписывает `Release` (`InRelease`, `Release.gpg`) ключом GoSpot,
-   который есть только в секретах Actions этого репозитория.
-4. Он публикует результат в Pages как артефакт: пакеты в git не коммитятся,
-   поэтому история остаётся маленькой.
 
 ## Использование на плате
 
@@ -51,8 +37,187 @@ sudo apt update
 sudo apt install gospot gospot-radio
 ```
 
-На Trixie укажите `Suites: trixie`. Дальше обновление — обычный
-`sudo apt upgrade`.
+Дальше обновление — обычный `sudo apt update && sudo apt upgrade`. Сверьте
+отпечаток ключа с указанным на [сайте](https://shaposhnikoff.github.io/gospot-repo/).
+
+**Trixie:** укажите `Suites: trixie`. Пока в этом выпуске только `gospot`;
+см. [Выпуски](#выпуски).
+
+### Откат
+
+Каждый релиз сохраняется подписанным снимком выпуска. Чтобы вернуться,
+укажите в `Suites:` файла `/etc/apt/sources.list.d/gospot.sources` снимок
+нужного релиза и поставьте его версии:
+
+```sh
+sudo sed -i 's|^Suites: .*|Suites: bookworm/snapshots/deb-9-d0ca29ae593b|' \
+  /etc/apt/sources.list.d/gospot.sources
+sudo apt update
+sudo apt install --allow-downgrades gospot=0.3.3-1+ci.9 gospot-radio=0.3.3-1+ci.9
+```
+
+На сайте перечислены все снимки с версиями. Чтобы снова получать новые
+релизы, верните `Suites: bookworm`. Любой `.deb` можно скачать и напрямую из
+`pool/main/g/`.
+
+## Как это работает
+
+Workflow [`publish.yml`](.github/workflows/publish.yml) при каждом прогоне
+собирает весь сайт из публичных релизов `gospot-radio`; кроме чтения, доступ
+к `gospot-radio` ему не нужен, и пакеты в git не коммитятся никогда.
+
+1. **Запуск:** раз в час, вручную (*Run workflow*) и по `repository_dispatch`
+   типа `gospot-release`, который отправляет релизная задача gospot-radio,
+   если у неё есть для этого токен. Плановый прогон, который видит те же
+   релизы и тот же коммит этого репозитория, что и опубликованный
+   `releases.txt`, на этом заканчивается.
+2. **Отбор** ([`scripts/fetch-releases.sh`](scripts/fetch-releases.sh),
+   правила в [`repo.conf`](repo.conf)): релизы с тегом `deb-<run>-<sha12>`,
+   не черновики и не prerelease, чей коммит есть в `main` gospot-radio (CI
+   выпускает релизы и с веток; на платы они не попадают), самые новые
+   `KEEP_RELEASES` (40). Релиз без `SHA256SUMS` или с `SHA256SUMS`, который
+   перечисляет не ровно его `.deb`, пропускается с предупреждением — скорее
+   всего, он ещё загружается. Самые старые релизы (`deb-1` … `deb-4`)
+   содержат только `gospot` и однострочный `SHA256SUMS`; они берутся как
+   есть.
+3. **Сборка** ([`scripts/build-repo.sh`](scripts/build-repo.sh), reprepro с
+   [`conf/distributions`](conf/distributions)): каждый релиз сверяется со
+   своим `SHA256SUMS` и должен содержать только `gospot` / `gospot-radio`
+   для `armhf`, иначе прогон падает, а опубликованный сайт остаётся прежним.
+   Релизы добавляются от старых к новым; после каждого выпуск сохраняется
+   снимком `<выпуск>/snapshots/<тег>`.
+4. **Подпись:** каждый `Release` (выпусков и снимков) получает `InRelease`
+   и `Release.gpg` ключом из секрета `GPG_PRIVATE_KEY`; перед публикацией
+   скрипт проверяет каждую подпись через `gpgv`. Открытый ключ публикуется
+   как `gospot.gpg` (двоичный, для `Signed-By`) и `gospot.asc`.
+5. **Публикация:** `actions/upload-pages-artifact` и `actions/deploy-pages`.
+
+### Раскладка сайта
+
+```
+dists/<выпуск>/InRelease, Release, Release.gpg     новейшая версия каждого пакета
+dists/<выпуск>/main/binary-armhf/Packages{,.gz}
+dists/<выпуск>/snapshots/<тег>/...                 выпуск сразу после релиза <тег>
+pool/main/g/gospot{,-radio}/*.deb                  все опубликованные версии, по одной копии
+gospot.gpg, gospot.asc                             открытый ключ подписи
+index.html                                         версии, снимки, инструкция
+releases.txt                                       из чего собран сайт
+```
+
+reprepro хранит одну версию пакета на выпуск. Снимки продолжают ссылаться на
+старые версии, поэтому их файлы остаются в `pool/` и ставятся через apt.
+Около 5,5 МБ на релиз; 40 релизов — около 220 МБ из лимита Pages в 1 ГБ.
+
+### Выпуски
+
+Релизы CI собираются на **Bookworm**.
+
+- В `bookworm` попадают оба пакета.
+- В `trixie` — только `gospot`. `gospot` от выпуска не зависит (статический
+  Go-бинарник и Python-помощники; зависимости `python3 (>= 3.11)`,
+  `systemd`, `sudo`, `openssl`, `adduser`), поэтому сборка Bookworm
+  публикуется и там (`PORTABLE_PACKAGES` в `repo.conf`). `gospot-radio` —
+  нет: его D-Star-демоны связаны с wxWidgets и ALSA, у которых на armhf
+  ABI сменился при переходе Trixie на 64-битный `time_t`
+  (`libwxbase3.2-1t64`, `libasound2t64`). Сборка Bookworm встала бы на
+  Trixie и потом работала бы неправильно, поэтому там её нет. Платы на
+  Trixie (образ GoSpot) остаются с тем `gospot-radio`, с которым собран
+  образ, пока CI gospot-radio не начнёт выпускать сборки Trixie; тогда их
+  нужно добавить под `trixie` в `scripts/fetch-releases.sh` и убрать
+  `gospot` из `PORTABLE_PACKAGES`.
+
+## Настройка владельцем
+
+Разовые шаги для владельца репозитория. До них ничего не публикуется; пока
+секрета нет, каждый прогон workflow падает с сообщением
+«GPG_PRIVATE_KEY is not set».
+
+### 1. Создать ключ подписи
+
+Во временной связке, чтобы ключ не попал в повседневную:
+
+```sh
+export GNUPGHOME=$(mktemp -d)
+
+# ed25519, без пароля, без срока действия (просроченный ключ останавливает apt на всех платах):
+gpg --batch --passphrase '' \
+  --quick-generate-key 'GoSpot apt repository' ed25519 sign never
+# или RSA 4096:
+#   gpg --batch --passphrase '' --quick-generate-key 'GoSpot apt repository' rsa4096 sign never
+# или с паролем (спросит интерактивно; сохраните его ниже как GPG_PASSPHRASE):
+#   gpg --quick-generate-key 'GoSpot apt repository' ed25519 sign never
+
+fpr=$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
+echo "$fpr"
+gpg --armor --export-secret-keys "$fpr" > gospot-signing-key.asc
+cp "$GNUPGHOME/openpgp-revocs.d/$fpr.rev" gospot-signing-key.rev
+```
+
+Храните `gospot-signing-key.asc` (и пароль) и сертификат отзыва
+`gospot-signing-key.rev` вне сети, например в менеджере паролей.
+
+### 2. Положить его в секреты этого репозитория
+
+```sh
+gh secret set GPG_PRIVATE_KEY --repo shaposhnikoff/gospot-repo < gospot-signing-key.asc
+gh secret set GPG_PASSPHRASE  --repo shaposhnikoff/gospot-repo   # только если есть пароль; спросит
+gh variable set GPG_KEY_ID    --repo shaposhnikoff/gospot-repo --body "$fpr"   # необязательно
+```
+
+`GPG_KEY_ID` нужен, только если в секрете больше одного секретного ключа.
+Затем удалите локальные копии: `shred -u gospot-signing-key.asc` (после
+резервной копии) и `rm -rf "$GNUPGHOME"`.
+
+### 3. Включить Pages из GitHub Actions
+
+Settings → Pages → Build and deployment → Source: **GitHub Actions**, или:
+
+```sh
+gh api -X POST repos/shaposhnikoff/gospot-repo/pages -f build_type=workflow
+```
+
+### 4. Первая публикация
+
+Actions → *Publish the apt repository* → *Run workflow*, или
+`gh workflow run publish.yml --repo shaposhnikoff/gospot-repo`. Затем
+проверьте сайт, отпечаток на нём и `apt update` на плате.
+
+### 5. Необязательно: публикация сразу после релиза
+
+Без этого новый релиз появляется в течение часа. Чтобы сразу, создайте
+fine-grained personal access token с доступом только к
+`shaposhnikoff/gospot-repo` и правом **Contents: Read and write** (оно нужно
+для `repository_dispatch`) и сохраните его в gospot-radio:
+
+```sh
+gh secret set GOSPOT_REPO_DISPATCH_TOKEN --repo shaposhnikoff/gospot-radio
+```
+
+Без этого секрета релизная задача gospot-radio пропускает отправку.
+
+### Смена ключа
+
+Публикация с новым ключом ломает `apt update` на всех платах, пока у них нет
+нового `gospot.gpg`. Сначала доставьте новый открытый ключ на платы
+(например, релизом `gospot`, который ставит его рядом со старым), потом
+меняйте секрет.
+
+## Сборка и проверка локально
+
+```sh
+scripts/fetch-releases.sh --list                 # что будет опубликовано
+scripts/fetch-releases.sh /tmp/incoming          # скачать (gh, любой токен)
+scripts/build-repo.sh /tmp/incoming /tmp/site    # нужны reprepro и секретный ключ в GNUPGHOME
+scripts/test-local.sh /tmp/incoming              # полная проверка с одноразовыми ключами (docker + qemu)
+```
+
+`test-local.sh` собирает сайт в `ubuntu:24.04` одноразовым ключом, отдаёт
+его на `127.0.0.1` и запускает apt в контейнерах armv7 `debian:bookworm` и
+`debian:trixie`: `apt-get update` должен принять настоящий сайт,
+`apt-cache policy` — показать новейшие версии, `apt-get install -s` —
+разрешить оба пакета вместе с архивом Debian, снимок — работать, а
+изменённый `Packages`, копия без подписи, исправленный `InRelease`,
+подменённый `.deb` и чужой ключ — отвергаться.
 
 ## Репозитории GoSpot
 

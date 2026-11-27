@@ -1,0 +1,96 @@
+name: Publish the apt repository
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [gospot-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the signing key secret
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::error title=GPG_PRIVATE_KEY is not set::Add the armored private signing key as the Actions secret GPG_PRIVATE_KEY (README.md, Maintainer setup). Nothing was published."
+            exit 1
+          fi
+      # A scheduled run publishes only when the release selection or this
+      # repository changed since the published site was built; a manual or
+      # dispatched run always publishes.
+      - name: Compare the release selection with the published site
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          site=$(sed -n 's/^SITE_URL=//p' repo.conf)
+          { echo "build $GITHUB_SHA"; scripts/fetch-releases.sh --list; } > "$RUNNER_TEMP/wanted.txt"
+          cat "$RUNNER_TEMP/wanted.txt"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] &&
+             curl -fsSL "$site/releases.txt" -o "$RUNNER_TEMP/published.txt" &&
+             cmp -s "$RUNNER_TEMP/wanted.txt" "$RUNNER_TEMP/published.txt"; then
+            echo "The published site is up to date."
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install reprepro
+        if: steps.compare.outputs.changed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends reprepro
+      - name: Download the releases
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-releases.sh "$RUNNER_TEMP/incoming"
+      - name: Build and sign the repository
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          scripts/build-repo.sh "$RUNNER_TEMP/incoming" "$RUNNER_TEMP/site"
+          cat "$RUNNER_TEMP/site/releases.txt"
+          gpgconf --kill all
+          rm -rf "$GNUPGHOME"
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.compare.outputs.changed == 'true'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
