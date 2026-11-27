@@ -14,10 +14,9 @@ Pages:
 
 Raspberry Pi OS **Bookworm** и **Trixie**, `armhf`.
 
-> **Статус: готов, ещё не опубликован** (пункт бэклога APT-01 в
-> gospot-radio). Workflow и скрипты на месте; сайт появится после разовой
-> [настройки владельцем](#настройка-владельцем). До этого ставьте `.deb` из
-> [релизов gospot-radio](https://github.com/shaposhnikoff/gospot-radio/releases).
+> **Статус: опубликован.** Сайт обновляется каждый час из релизов
+> gospot-radio в `main`. Отпечаток ключа подписи:
+> `BAE2 BDB8 5D5A A85A CC6C 174F 94D8 D3BA 03C7 0201`.
 
 ## Использование на плате
 

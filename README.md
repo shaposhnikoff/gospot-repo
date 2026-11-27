@@ -13,11 +13,9 @@ Signed apt repository for the two GoSpot packages, published on GitHub Pages:
 
 Raspberry Pi OS **Bookworm** and **Trixie**, `armhf`.
 
-> **Status: ready, not yet published** (backlog item APT-01 in gospot-radio).
-> The workflow and scripts are in place; the site goes live after the
-> one-time [maintainer setup](#maintainer-setup). Until then, install the
-> `.deb` files from the
-> [gospot-radio releases](https://github.com/shaposhnikoff/gospot-radio/releases).
+> **Status: published.** The site is updated hourly from the gospot-radio
+> releases on `main`. Signing key fingerprint:
+> `BAE2 BDB8 5D5A A85A CC6C 174F 94D8 D3BA 03C7 0201`.
 
 ## Use on a board
 
