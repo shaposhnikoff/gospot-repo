@@ -31,9 +31,10 @@ in_list() {
 	case ",$2," in *",$1,"*) return 0 ;; *) return 1 ;; esac
 }
 
-# Release tags of the gospot-radio CI builds: deb-<run>-<sha12>.
+# Tags of the gospot-radio version releases: v<major>.<minor>.<patch>. Its CI
+# pre-releases deb-<run>-<sha12> are never published.
 # shellcheck disable=SC2034 # used by the scripts that source this file
-TAG_RE='^deb-([0-9]+)-([0-9a-f]{12})$'
+TAG_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
 
 # version_suite VERSION: the suite a package version is built for. The
 # gospot-radio CI builds for every suite but RELEASE_SUITE carry the suite as

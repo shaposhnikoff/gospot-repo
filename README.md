@@ -47,16 +47,20 @@ file is kept by the package and the commands above are only needed once.
 
 ### Rollback
 
-Every release is kept as a signed snapshot of the suite. To go back, point
-`Suites:` in `/etc/apt/sources.list.d/gospot.sources` at the snapshot of the
-release you want, then install its versions:
+Every release is kept as a signed snapshot of the suite, named after its
+tag. To go back, point `Suites:` in `/etc/apt/sources.list.d/gospot.sources`
+at the snapshot of the release you want, then install its versions:
 
 ```sh
-sudo sed -i 's|^Suites: .*|Suites: bookworm/snapshots/deb-9-d0ca29ae593b|' \
+sudo sed -i 's|^Suites: .*|Suites: bookworm/snapshots/v0.12.1|' \
   /etc/apt/sources.list.d/gospot.sources
 sudo apt update
-sudo apt install --allow-downgrades gospot=0.3.3-1+ci.9 gospot-radio=0.3.3-1+ci.9
+sudo apt install --allow-downgrades gospot=0.12.1-1+ci.24 gospot-radio=0.12.1-1+ci.24
 ```
+
+Until 2026-11-28 the repository published the CI releases
+`deb-<run>-<sha12>`; their snapshots (`bookworm/snapshots/deb-9-…`) are gone
+since it publishes version releases only.
 
 The site lists every snapshot with its versions. Set `Suites: bookworm` again
 to follow new releases. Each `.deb` can also be downloaded directly from
@@ -75,13 +79,15 @@ to git.
    the same releases and the same commit of this repository as the published
    `releases.txt` stops there.
 2. **Selection** ([`scripts/fetch-releases.sh`](scripts/fetch-releases.sh),
-   rules in [`repo.conf`](repo.conf)): releases tagged `deb-<run>-<sha12>`,
-   not drafts or prereleases, whose commit is on `main` of gospot-radio (CI
-   also releases feature branches; those never reach boards), the newest
-   `KEEP_RELEASES` (40). A release whose `SHA256SUMS` is missing or does not
+   rules in [`repo.conf`](repo.conf)): the version releases tagged
+   `v<major>.<minor>.<patch>` (`v0.12.1`; gospot-radio CI creates one per
+   package version on `main`), not drafts or pre-releases, whose commit is on
+   `main` of gospot-radio, the newest `KEEP_RELEASES` (40) by version. The
+   pre-releases `deb-<run>-<sha12>` that CI publishes for every push of every
+   branch never reach boards, so the repository moves only when a version is
+   released. A release whose `SHA256SUMS` is missing or does not
    list exactly its `.deb` files is skipped with a warning; it is probably
-   still uploading. The oldest releases (`deb-1` … `deb-4`) carry only
-   `gospot` and a one-line `SHA256SUMS`; they are used as they are. Each
+   still uploading. Each
    release is split by suite: a `.deb` whose version ends in `+<suite>` for a
    suite other than `RELEASE_SUITE` (`0.7.0-1+ci.42+trixie`) goes to that
    suite, every other one to `RELEASE_SUITE`, each with its `SHA256SUMS`
@@ -90,8 +96,8 @@ to git.
    [`conf/distributions`](conf/distributions)): every release is checked
    against its `SHA256SUMS` and must contain only `gospot` / `gospot-radio`
    for `armhf`, each in the suite its version names, or the run fails and
-   the published site stays as it was. The releases are added oldest first,
-   all suites of a release together; after each one every suite it changed
+   the published site stays as it was. The releases are added oldest version
+   first (`v0.9.0` before `v0.10.0`), all suites of a release together; after each one every suite it changed
    is saved as the snapshot `<suite>/snapshots/<tag>`.
 4. **Signing:** every `Release` (suites and snapshots) gets `InRelease` and
    `Release.gpg` from the key in the secret `GPG_PRIVATE_KEY`; the script
