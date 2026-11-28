@@ -1,6 +1,29 @@
-# GoSpot apt repository
+<p align="center">
+  <img src=".github/brand/icon.svg" alt="GoSpot logo" width="112" height="112">
+</p>
 
-[Русская версия](README.ru.md)
+<h1 align="center">GoSpot apt repository</h1>
+
+<p align="center">
+  <b>Signed apt repository for the <code>gospot</code> and <code>gospot-radio</code> packages,<br>
+  built from the gospot-radio releases and served from GitHub Pages.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/shaposhnikoff/gospot-repo/actions/workflows/publish.yml"><img src="https://img.shields.io/github/actions/workflow/status/shaposhnikoff/gospot-repo/publish.yml?branch=main&amp;label=publish" alt="Publish status"></a>
+  <a href="https://shaposhnikoff.github.io/gospot-repo/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fshaposhnikoff.github.io%2Fgospot-repo%2F&amp;label=apt%20repo" alt="apt repository site"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="License: GPL-2.0-or-later"></a>
+  <a href="#suites"><img src="https://img.shields.io/badge/suites-bookworm%20%7C%20trixie-a81d33" alt="Suites: bookworm, trixie"></a>
+  <a href="https://github.com/shaposhnikoff/gospot-radio"><img src="https://img.shields.io/badge/arch-armhf-c51a4a" alt="Architecture: armhf"></a>
+</p>
+
+<p align="center">
+  <b>EN</b> | <a href="README.ru.md">RU</a>
+  &nbsp;·&nbsp; <a href="https://shaposhnikoff.github.io/gospot-repo/">Site</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio">gospot-radio</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio/wiki">Wiki</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio/discussions">Discussions</a>
+</p>
 
 Signed apt repository for the two GoSpot packages, published on GitHub Pages:
 
@@ -16,6 +39,26 @@ Raspberry Pi OS **Bookworm** and **Trixie**, `armhf`.
 > **Status: published.** The site is updated hourly from the gospot-radio
 > releases on `main`. Signing key fingerprint:
 > `BAE2 BDB8 5D5A A85A CC6C 174F 94D8 D3BA 03C7 0201`.
+
+## Why gospot-repo
+
+- **Plain `apt`.** Install once, then `apt update && apt upgrade` like any
+  other Debian package; the `gospot` package keeps the source for you.
+- **Signed and checked.** Every suite and snapshot is signed, every package is
+  checked against the `SHA256SUMS` of its release before it is published.
+- **Rollback built in.** Each release stays available as a signed snapshot.
+- **Nothing in git.** The whole site is rebuilt from public releases; no
+  package is ever committed.
+- **Right build for the OS.** Bookworm and Trixie get the `gospot-radio`
+  build made for them.
+
+## Contents
+
+- [Use on a board](#use-on-a-board) · [Rollback](#rollback)
+- [How it works](#how-it-works) · [Site layout](#site-layout) · [Suites](#suites)
+- [Maintainer setup](#maintainer-setup) · [Build and test locally](#build-and-test-locally)
+- [Support and contributing](#support-and-contributing) · [Licence](#licence)
+  · [GoSpot family](#gospot-family)
 
 ## Use on a board
 
@@ -242,11 +285,34 @@ must resolve both packages against the Debian archive, a snapshot must
 work, and a changed `Packages`, an unsigned copy, an edited `InRelease`, a
 replaced `.deb` and a foreign key must all be rejected.
 
-## GoSpot repositories
+## Support and contributing
 
-- [gospot-radio](https://github.com/shaposhnikoff/gospot-radio) — the
-  dashboard, the radio packages, the OS image and the documentation.
-- [gospot-hostfiles](https://github.com/shaposhnikoff/gospot-hostfiles) —
-  host files and ID databases from primary sources, and the
-  `HostFilesUpdate.sh` client.
-- gospot-repo (this one) — the apt repository for the packages.
+- **Questions and ideas:** GoSpot [Discussions](https://github.com/shaposhnikoff/gospot-radio/discussions);
+  guides in the [Wiki](https://github.com/shaposhnikoff/gospot-radio/wiki).
+  More in [SUPPORT.md](.github/SUPPORT.md).
+- **apt problems:** [Issues](https://github.com/shaposhnikoff/gospot-repo/issues/new/choose);
+  dashboard and radio bugs go to
+  [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose).
+- **Security problems:** privately, as described in [SECURITY.md](.github/SECURITY.md).
+- **Changes:** see [CONTRIBUTING.md](.github/CONTRIBUTING.md); everyone
+  follows the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
+
+## Licence
+
+gospot-repo is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later
+version (SPDX: `GPL-2.0-or-later`). It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; see [LICENSE](LICENSE) for the full
+text. The packages it publishes carry their own licences.
+
+## GoSpot family
+
+| Repository | What it is |
+| --- | --- |
+| [gospot-radio](https://github.com/shaposhnikoff/gospot-radio) | The dashboard, the radio packages, the OS image and the documentation |
+| **gospot-repo** (this one) | The signed apt repository for `gospot` and `gospot-radio`, at <https://shaposhnikoff.github.io/gospot-repo/> |
+| [gospot-hostfiles](https://github.com/shaposhnikoff/gospot-hostfiles) | Host files and ID databases from primary sources, at <https://shaposhnikoff.github.io/gospot-hostfiles/>, and the `HostFilesUpdate.sh` client |
+
+Guides: [Wiki](https://github.com/shaposhnikoff/gospot-radio/wiki) ·
+questions and ideas: [Discussions](https://github.com/shaposhnikoff/gospot-radio/discussions).

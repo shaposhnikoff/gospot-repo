@@ -1,6 +1,29 @@
-# apt-репозиторий GoSpot
+<p align="center">
+  <img src=".github/brand/icon.svg" alt="Логотип GoSpot" width="112" height="112">
+</p>
 
-[English version](README.md)
+<h1 align="center">apt-репозиторий GoSpot</h1>
+
+<p align="center">
+  <b>Подписанный apt-репозиторий для пакетов <code>gospot</code> и <code>gospot-radio</code>:<br>
+  собирается из релизов gospot-radio и раздаётся с GitHub Pages.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/shaposhnikoff/gospot-repo/actions/workflows/publish.yml"><img src="https://img.shields.io/github/actions/workflow/status/shaposhnikoff/gospot-repo/publish.yml?branch=main&amp;label=publish" alt="Состояние публикации"></a>
+  <a href="https://shaposhnikoff.github.io/gospot-repo/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fshaposhnikoff.github.io%2Fgospot-repo%2F&amp;label=apt%20repo" alt="Сайт apt-репозитория"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="Лицензия: GPL-2.0-or-later"></a>
+  <a href="#выпуски"><img src="https://img.shields.io/badge/suites-bookworm%20%7C%20trixie-a81d33" alt="Выпуски: bookworm, trixie"></a>
+  <a href="https://github.com/shaposhnikoff/gospot-radio"><img src="https://img.shields.io/badge/arch-armhf-c51a4a" alt="Архитектура: armhf"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">EN</a> | <b>RU</b>
+  &nbsp;·&nbsp; <a href="https://shaposhnikoff.github.io/gospot-repo/">Сайт</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio">gospot-radio</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio/wiki">Wiki</a>
+  &nbsp;·&nbsp; <a href="https://github.com/shaposhnikoff/gospot-radio/discussions">Обсуждения</a>
+</p>
 
 Подписанный apt-репозиторий для двух пакетов GoSpot, публикуется на GitHub
 Pages:
@@ -17,6 +40,26 @@ Raspberry Pi OS **Bookworm** и **Trixie**, `armhf`.
 > **Статус: опубликован.** Сайт обновляется каждый час из релизов
 > gospot-radio в `main`. Отпечаток ключа подписи:
 > `BAE2 BDB8 5D5A A85A CC6C 174F 94D8 D3BA 03C7 0201`.
+
+## Почему gospot-repo
+
+- **Обычный `apt`.** Поставили один раз — дальше `apt update && apt upgrade`,
+  как с любым пакетом Debian; источник за вас ведёт пакет `gospot`.
+- **Подписано и проверено.** Каждый выпуск и снимок подписан, каждый пакет
+  перед публикацией сверяется с `SHA256SUMS` своего релиза.
+- **Откат из коробки.** Каждый релиз остаётся доступен подписанным снимком.
+- **Ничего в git.** Весь сайт пересобирается из публичных релизов; пакеты не
+  коммитятся никогда.
+- **Своя сборка для каждой ОС.** Bookworm и Trixie получают собранный для них
+  `gospot-radio`.
+
+## Содержание
+
+- [Использование на плате](#использование-на-плате) · [Откат](#откат)
+- [Как это работает](#как-это-работает) · [Раскладка сайта](#раскладка-сайта) · [Выпуски](#выпуски)
+- [Настройка владельцем](#настройка-владельцем) · [Сборка и проверка локально](#сборка-и-проверка-локально)
+- [Поддержка и участие](#поддержка-и-участие) · [Лицензия](#лицензия)
+  · [Семейство GoSpot](#семейство-gospot)
 
 ## Использование на плате
 
@@ -244,10 +287,34 @@ scripts/test-suites.sh                           # разбиение по вы�
 изменённый `Packages`, копия без подписи, исправленный `InRelease`,
 подменённый `.deb` и чужой ключ — отвергаться.
 
-## Репозитории GoSpot
+## Поддержка и участие
 
-- [gospot-radio](https://github.com/shaposhnikoff/gospot-radio) — дашборд,
-  радиопакеты, образ ОС и документация.
-- [gospot-hostfiles](https://github.com/shaposhnikoff/gospot-hostfiles) —
-  справочники и базы ID из первоисточников и клиент `HostFilesUpdate.sh`.
-- gospot-repo (этот) — apt-репозиторий для пакетов.
+- **Вопросы и идеи:** [Discussions](https://github.com/shaposhnikoff/gospot-radio/discussions)
+  GoSpot; руководства — в [Wiki](https://github.com/shaposhnikoff/gospot-radio/wiki).
+  Подробнее — [SUPPORT.ru.md](.github/SUPPORT.ru.md).
+- **Проблемы с apt:** [Issues](https://github.com/shaposhnikoff/gospot-repo/issues/new/choose);
+  ошибки дашборда и радиочасти — в
+  [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose).
+- **Уязвимости:** приватно, как описано в [SECURITY.ru.md](.github/SECURITY.ru.md).
+- **Изменения:** см. [CONTRIBUTING.ru.md](.github/CONTRIBUTING.ru.md); все
+  участники следуют [Кодексу поведения](.github/CODE_OF_CONDUCT.ru.md).
+
+## Лицензия
+
+gospot-repo — свободное программное обеспечение: его можно распространять и
+изменять на условиях GNU General Public License, как она опубликована Free
+Software Foundation, версии 2 или (по вашему выбору) любой более поздней
+версии (SPDX: `GPL-2.0-or-later`). Он распространяется в надежде, что будет
+полезен, но БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ; полный текст — в [LICENSE](LICENSE).
+У публикуемых пакетов свои лицензии.
+
+## Семейство GoSpot
+
+| Репозиторий | Что это |
+| --- | --- |
+| [gospot-radio](https://github.com/shaposhnikoff/gospot-radio) | Дашборд, радиопакеты, образ ОС и документация |
+| **gospot-repo** (этот) | Подписанный apt-репозиторий для `gospot` и `gospot-radio`: <https://shaposhnikoff.github.io/gospot-repo/> |
+| [gospot-hostfiles](https://github.com/shaposhnikoff/gospot-hostfiles) | Справочники и базы ID из первоисточников: <https://shaposhnikoff.github.io/gospot-hostfiles/>, и клиент `HostFilesUpdate.sh` |
+
+Руководства — [Wiki](https://github.com/shaposhnikoff/gospot-radio/wiki),
+вопросы и идеи — [Discussions](https://github.com/shaposhnikoff/gospot-radio/discussions).
