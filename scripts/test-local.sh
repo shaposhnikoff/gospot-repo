@@ -181,7 +181,7 @@ mkdir "$tmp/keys" && cp "$tmp/site/gospot.gpg" "$tmp/other.gpg" "$tmp/keys/"
 newest() { # newest PACKAGE SUITE
 	find "$incoming/$2" -name "$1_*_armhf.deb" -printf '%f\n' 2>/dev/null | sed "s/^$1_//; s/_armhf\.deb\$//" | sort -V | tail -1
 }
-snap_tag=$(find "$incoming/bookworm" -mindepth 1 -maxdepth 1 -type d -name 'deb-*' -printf '%f\n' | sort -t- -k2,2n | tail -2 | head -1)
+snap_tag=$(find "$incoming/bookworm" -mindepth 1 -maxdepth 1 -type d -name 'v*' -printf '%f\n' | sort -V | tail -2 | head -1)
 snap_dir=$incoming/bookworm/$snap_tag
 snap_deb=$(find "$snap_dir" -name 'gospot_*_armhf.deb')
 want=(-e WANT_GOSPOT="$(newest gospot bookworm)" -e WANT_RADIO="$(newest gospot-radio bookworm)"

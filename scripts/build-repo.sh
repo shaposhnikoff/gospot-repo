@@ -5,7 +5,8 @@
 #
 # INCOMING/<suite>/<tag>/ holds the .deb files of one release for one suite
 # and their SHA256SUMS, as scripts/fetch-releases.sh writes them; <tag> is
-# deb-<run>-<sha12>, and one release can have a directory in several suites.
+# v<major>.<minor>.<patch>, and one release can have a directory in several
+# suites.
 # SITE must not exist yet. It receives:
 #
 #   dists/<suite>/{Release,InRelease,Release.gpg,main/binary-armhf/Packages*}
@@ -73,7 +74,8 @@ gpg --batch --export --export-options export-minimal --armor "$fpr" >"$site/gosp
 [ -s "$site/gospot.gpg" ] || die "cannot export the public key $fpr"
 
 # --- Releases ------------------------------------------------------------------
-# releases: "<run> <suite> <tag>", oldest first.
+# releases: "<version> <suite> <tag>", oldest version first (v0.9.0 before
+# v0.10.0).
 releases=
 for dir in "$incoming"/*/*/; do
 	[ -d "$dir" ] || continue
@@ -81,10 +83,10 @@ for dir in "$incoming"/*/*/; do
 	tag=${dir##*/}
 	suite=$(basename "$(dirname "$dir")")
 	in_list "$suite" "$SUITES" || die "$dir: suite $suite is not in SUITES ($SUITES)"
-	[[ $tag =~ $TAG_RE ]] || die "$dir: $tag is not a deb-<run>-<sha12> tag"
-	releases+="${BASH_REMATCH[1]} $suite $tag"$'\n'
+	[[ $tag =~ $TAG_RE ]] || die "$dir: $tag is not a v<major>.<minor>.<patch> tag"
+	releases+="${tag#v} $suite $tag"$'\n'
 done
-releases=$(LC_ALL=C sort -k1,1n -k3,3 <<<"$releases" | awk 'NF')
+releases=$(LC_ALL=C sort -k1,1V -k3,3 <<<"$releases" | awk 'NF')
 [ -n "$releases" ] || die "no release found under $incoming/<suite>/<tag>/"
 
 # verify DIR: SHA256SUMS lists exactly the .deb files of DIR and matches them.
@@ -227,7 +229,7 @@ HTML
 		printf '<h2>%s</h2>\n' "$(esc <<<"$suite")"
 		printf '<p>Current: %s</p>\n' "$(links "$site/dists/$suite/main/binary-armhf/Packages")"
 		printf '<div class="table"><table>\n<tr><th>Snapshot</th><th>Packages</th></tr>\n'
-		for snap in $(ls -1 "$site/dists/$suite/snapshots" 2>/dev/null | LC_ALL=C sort -t- -k2,2nr); do
+		for snap in $(ls -1 "$site/dists/$suite/snapshots" 2>/dev/null | LC_ALL=C sort -Vr); do
 			printf '<tr><td><code>%s/snapshots/%s</code></td><td>%s</td></tr>\n' \
 				"$(esc <<<"$suite")" "$(esc <<<"$snap")" \
 				"$(links "$site/dists/$suite/snapshots/$snap/main/binary-armhf/Packages")"

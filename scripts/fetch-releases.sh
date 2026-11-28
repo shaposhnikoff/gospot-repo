@@ -10,8 +10,9 @@
 # trixie build, anything without such a suffix a RELEASE_SUITE build), with
 # the lines of SHA256SUMS that list it.
 #
-# The selection rules are in repo.conf: tag deb-<run>-<sha12>, not a draft or
-# prerelease, commit on SOURCE_BRANCH, the newest KEEP_RELEASES of them. Each
+# The selection rules are in repo.conf: tag v<major>.<minor>.<patch>, not a
+# draft or pre-release, commit on SOURCE_BRANCH, the newest KEEP_RELEASES of
+# them by version. Each
 # download holds the release's .deb files and its SHA256SUMS. A release whose
 # SHA256SUMS is missing or does not list exactly its .deb files is skipped
 # with a warning (it may still be uploading; the next run picks it up). The
@@ -38,18 +39,24 @@ on_branch() {
 
 # selected: "<tag> <asset>..." of the releases to publish, newest first.
 selected() {
-	local tags tag assets kept=0
+	local tags tag pre assets kept=0 prereleases=0
 	tags=$(gh api --paginate "repos/$SOURCE_REPO/releases?per_page=100" \
-		--jq '.[] | select((.draft or .prerelease) | not) | [.tag_name, ([.assets[].name] | join(" "))] | join(" ")') ||
+		--jq '.[] | select(.draft | not) | [.tag_name, (.prerelease | tostring), ([.assets[].name] | join(" "))] | join(" ")') ||
 		die "cannot list the releases of $SOURCE_REPO"
-	while read -r tag assets; do
-		[ -n "$tag" ] || continue
-		if [[ $tag =~ $TAG_RE ]]; then
-			echo "${BASH_REMATCH[1]} $tag $assets"
-		else
-			note "skipping release $tag: not a deb-<run>-<sha12> tag"
-		fi
-	done <<<"$tags" | sort -k1,1nr | while read -r _ tag assets; do
+	# Newest version first: v0.10.0 before v0.9.0.
+	{
+		while read -r tag pre assets; do
+			[ -n "$tag" ] || continue
+			if [ "$pre" = true ]; then
+				prereleases=$((prereleases + 1))
+			elif [[ $tag =~ $TAG_RE ]]; then
+				echo "${tag#v} $tag $assets"
+			else
+				note "skipping release $tag: not a v<major>.<minor>.<patch> tag"
+			fi
+		done
+		[ "$prereleases" -eq 0 ] || note "skipping $prereleases pre-releases (CI builds deb-<run>-<sha12>)"
+	} <<<"$tags" | LC_ALL=C sort -k1,1Vr | while read -r _ tag assets; do
 		# Read to the end rather than break, so sort never sees a closed pipe.
 		if [ "$KEEP_RELEASES" -ne 0 ] && [ "$kept" -ge "$KEEP_RELEASES" ]; then
 			continue
