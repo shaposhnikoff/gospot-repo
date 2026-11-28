@@ -38,8 +38,12 @@ sudo apt install gospot gospot-radio
 Later updates are a plain `sudo apt update && sudo apt upgrade`. Compare the
 key fingerprint with the one shown on the [site](https://shaposhnikoff.github.io/gospot-repo/).
 
-**Trixie:** use `Suites: trixie`. For now that suite carries only `gospot`;
-see [Suites](#suites).
+**Trixie:** use `Suites: trixie`. It carries `gospot`, and `gospot-radio`
+from the releases that include a Trixie build; see [Suites](#suites).
+
+The `gospot` package itself ships the key and writes this source on Bookworm
+and Trixie (gospot-radio `docs/INSTALL.md`), so after the first install the
+file is kept by the package and the commands above are only needed once.
 
 ### Rollback
 
@@ -77,13 +81,18 @@ to git.
    `KEEP_RELEASES` (40). A release whose `SHA256SUMS` is missing or does not
    list exactly its `.deb` files is skipped with a warning; it is probably
    still uploading. The oldest releases (`deb-1` … `deb-4`) carry only
-   `gospot` and a one-line `SHA256SUMS`; they are used as they are.
+   `gospot` and a one-line `SHA256SUMS`; they are used as they are. Each
+   release is split by suite: a `.deb` whose version ends in `+<suite>` for a
+   suite other than `RELEASE_SUITE` (`0.7.0-1+ci.42+trixie`) goes to that
+   suite, every other one to `RELEASE_SUITE`, each with its `SHA256SUMS`
+   lines (`version_suite` in [`scripts/lib.sh`](scripts/lib.sh)).
 3. **Build** ([`scripts/build-repo.sh`](scripts/build-repo.sh), reprepro with
    [`conf/distributions`](conf/distributions)): every release is checked
    against its `SHA256SUMS` and must contain only `gospot` / `gospot-radio`
-   for `armhf`, or the run fails and the published site stays as it was. The
-   releases are added oldest first; after each one the suite is saved as the
-   snapshot `<suite>/snapshots/<tag>`.
+   for `armhf`, each in the suite its version names, or the run fails and
+   the published site stays as it was. The releases are added oldest first,
+   all suites of a release together; after each one every suite it changed
+   is saved as the snapshot `<suite>/snapshots/<tag>`.
 4. **Signing:** every `Release` (suites and snapshots) gets `InRelease` and
    `Release.gpg` from the key in the secret `GPG_PRIVATE_KEY`; the script
    checks each signature with `gpgv` before publishing. The public key is
@@ -109,20 +118,29 @@ of the 1 GB Pages limit.
 
 ### Suites
 
-The CI releases are built on **Bookworm**.
+The CI releases are built on **Bookworm** (`RELEASE_SUITE`). Since
+gospot-radio's `CI_RADIO_SUITES` setting can also name `trixie`, a release may
+carry a second `gospot-radio` built on Trixie, versioned `<version>+trixie`.
 
-- `bookworm` gets both packages.
-- `trixie` gets `gospot` only. `gospot` is suite-independent (a static Go
-  binary and Python helpers; it depends on `python3 (>= 3.11)`, `systemd`,
-  `sudo`, `openssl` and `adduser`), so the Bookworm build is published there
-  too (`PORTABLE_PACKAGES` in `repo.conf`). `gospot-radio` is not: its D-Star
-  daemons link wxWidgets and ALSA, whose armhf ABI changed with Trixie's
-  64-bit `time_t` transition (`libwxbase3.2-1t64`, `libasound2t64`). A
-  Bookworm build would install on Trixie and then misbehave, so it is not
-  offered there. Trixie boards (the GoSpot image) keep the `gospot-radio`
-  they were built with until gospot-radio CI publishes Trixie builds; then
-  add them under `trixie` in `scripts/fetch-releases.sh` and drop `gospot`
-  from `PORTABLE_PACKAGES`.
+- `bookworm` gets `gospot` and the Bookworm build of `gospot-radio`.
+- `trixie` gets `gospot` and only the `+trixie` builds of `gospot-radio`.
+  `gospot` is suite-independent (a static Go binary and Python helpers; it
+  depends on `python3 (>= 3.11)`, `systemd`, `sudo`, `openssl`, `adduser` and
+  `ca-certificates`) and is built once, so its Bookworm build is published in
+  both (`PORTABLE_PACKAGES` in `repo.conf`). `gospot-radio` is not portable:
+  its D-Star daemons link wxWidgets and ALSA, whose armhf ABI changed with
+  Trixie's 64-bit `time_t` transition (`libwxbase3.2-1t64`,
+  `libasound2t64`). A Bookworm build would install on Trixie and then
+  misbehave, so it is never offered there, and `build-repo.sh` refuses a
+  `+trixie` build in `bookworm`. Releases without a Trixie build add nothing
+  to `trixie` but `gospot`; Trixie boards keep their `gospot-radio` until the
+  first release with one.
+- The `+trixie` suffix sorts after the plain version, so a board moved from
+  Bookworm to Trixie upgrades to the Trixie build of the same release.
+
+[`scripts/test-suites.sh`](scripts/test-suites.sh) checks this with fixture
+releases and a stub `gh`: the `--list` lines, the split download, and (with
+docker) the published `Packages` and snapshots of both suites.
 
 ## Maintainer setup
 
@@ -207,6 +225,7 @@ scripts/fetch-releases.sh --list                 # what would be published
 scripts/fetch-releases.sh /tmp/incoming          # download (gh, any token)
 scripts/build-repo.sh /tmp/incoming /tmp/site    # needs reprepro and a secret key in GNUPGHOME
 scripts/test-local.sh /tmp/incoming              # full check with throw-away keys (docker + qemu)
+scripts/test-suites.sh                           # per-suite split with fixtures (stub gh; docker for the build)
 ```
 
 `test-local.sh` builds the site in `ubuntu:24.04` with a throw-away key,

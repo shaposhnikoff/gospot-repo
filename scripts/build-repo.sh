@@ -3,9 +3,10 @@
 #
 #   scripts/build-repo.sh INCOMING SITE
 #
-# INCOMING/<suite>/<tag>/ holds the .deb files of one release and its
-# SHA256SUMS, as scripts/fetch-releases.sh writes them; <tag> is
-# deb-<run>-<sha12>. SITE must not exist yet. It receives:
+# INCOMING/<suite>/<tag>/ holds the .deb files of one release for one suite
+# and their SHA256SUMS, as scripts/fetch-releases.sh writes them; <tag> is
+# deb-<run>-<sha12>, and one release can have a directory in several suites.
+# SITE must not exist yet. It receives:
 #
 #   dists/<suite>/{Release,InRelease,Release.gpg,main/binary-armhf/Packages*}
 #       the newest version of each package (what apt upgrade installs)
@@ -17,9 +18,11 @@
 #   index.html           the published versions and how to use them
 #   releases.txt         "build <commit>" and the "<suite> <tag>" lines used
 #
-# Releases are applied oldest first. A checksum mismatch, a .deb that
-# SHA256SUMS does not list, or a package outside PACKAGES (repo.conf) fails
-# the build: nothing half-checked is ever signed.
+# Releases are applied oldest first, all suites of one release before its
+# snapshots. A checksum mismatch, a .deb that SHA256SUMS does not list, a
+# package outside PACKAGES (repo.conf), or a .deb whose version names another
+# suite than its directory (version_suite in lib.sh) fails the build:
+# nothing half-checked is ever signed.
 #
 # Signing: the secret key GPG_KEY_ID in GNUPGHOME (default: the only secret
 # key there); GPG_PASSPHRASE unlocks it if set. BUILD_COMMIT (default: the
@@ -86,7 +89,8 @@ releases=$(LC_ALL=C sort -k1,1n -k3,3 <<<"$releases" | awk 'NF')
 
 # verify DIR: SHA256SUMS lists exactly the .deb files of DIR and matches them.
 verify() {
-	local dir=$1 name listed present deb pkg arch
+	local dir=$1 name listed present deb pkg arch suite_of_dir
+	suite_of_dir=$(basename "$(dirname "$dir")")
 	[ -f "$dir/SHA256SUMS" ] || die "$dir: no SHA256SUMS"
 	listed=$(awk '{ sub(/^\*/, "", $2); print $2 }' "$dir/SHA256SUMS" | LC_ALL=C sort)
 	while read -r name; do
@@ -100,6 +104,9 @@ verify() {
 		arch=$(dpkg-deb --field "$deb" Architecture)
 		in_list "$pkg" "$PACKAGES" || die "$deb: package $pkg is not one of PACKAGES ($PACKAGES)"
 		[ "$arch" = armhf ] || die "$deb: architecture $arch, not armhf"
+		# A Bookworm build must never land in trixie, nor the other way round.
+		[ "$(version_suite "$(dpkg-deb --field "$deb" Version)")" = "$suite_of_dir" ] ||
+			die "$deb: version $(dpkg-deb --field "$deb" Version) is not a $suite_of_dir build"
 	done
 }
 
@@ -113,25 +120,31 @@ for suite in "${suites[@]}"; do
 	rr export "$suite" >/dev/null || die "suite $suite has no Codename in conf/distributions"
 done
 
-while read -r _ suite tag; do
-	dir=$incoming/$suite/$tag
-	verify "$dir"
-	touched=("$suite")
-	for deb in "$dir"/*.deb; do
-		rr_add "$suite" "$deb"
-		pkg=$(dpkg-deb --field "$deb" Package)
-		in_list "$pkg" "$PORTABLE_PACKAGES" || continue
-		for other in "${suites[@]}"; do
-			[ "$other" = "$suite" ] && continue
-			rr_add "$other" "$deb"
-			[[ " ${touched[*]} " == *" $other "* ]] || touched+=("$other")
+# One release at a time: its suite directories, then a snapshot of every
+# suite it changed (portable packages change the other suites too).
+while read -r tag; do
+	touched=()
+	for suite in "${suites[@]}"; do
+		dir=$incoming/$suite/$tag
+		[ -d "$dir" ] || continue
+		verify "$dir"
+		[[ " ${touched[*]} " == *" $suite "* ]] || touched+=("$suite")
+		for deb in "$dir"/*.deb; do
+			rr_add "$suite" "$deb"
+			pkg=$(dpkg-deb --field "$deb" Package)
+			in_list "$pkg" "$PORTABLE_PACKAGES" || continue
+			for other in "${suites[@]}"; do
+				[ "$other" = "$suite" ] && continue
+				rr_add "$other" "$deb"
+				[[ " ${touched[*]} " == *" $other "* ]] || touched+=("$other")
+			done
 		done
 	done
 	for s in "${touched[@]}"; do
 		rr gensnapshot "$s" "$tag"
 	done
 	echo "added $tag to ${touched[*]}" >&2
-done <<<"$releases"
+done < <(awk '!seen[$3]++ { print $3 }' <<<"$releases")
 rr export
 
 # --- Signatures ----------------------------------------------------------------

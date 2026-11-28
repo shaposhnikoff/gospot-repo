@@ -34,3 +34,27 @@ in_list() {
 # Release tags of the gospot-radio CI builds: deb-<run>-<sha12>.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 TAG_RE='^deb-([0-9]+)-([0-9a-f]{12})$'
+
+# version_suite VERSION: the suite a package version is built for. The
+# gospot-radio CI builds for every suite but RELEASE_SUITE carry the suite as
+# the last part of their version (0.7.0-1+ci.42+trixie); any other version
+# is a RELEASE_SUITE build. Needs SUITES and RELEASE_SUITE (repo.conf).
+version_suite() {
+	local s list
+	IFS=, read -r -a list <<<"$SUITES"
+	for s in "${list[@]}"; do
+		if [ "$s" != "$RELEASE_SUITE" ] && [[ $1 == *"+$s" ]]; then
+			echo "$s"
+			return
+		fi
+	done
+	echo "$RELEASE_SUITE"
+}
+
+# deb_name_suite FILE: version_suite of the version in a
+# <package>_<version>_<arch>.deb file name.
+deb_name_suite() {
+	local v=${1##*/}
+	v=${v#*_}
+	version_suite "${v%_*}"
+}

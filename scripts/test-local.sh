@@ -16,7 +16,9 @@
 #   5. runs apt in debian:bookworm and debian:trixie armv7 containers (qemu)
 #      and checks that apt accepts the real site, shows the versions, can
 #      download and resolve both packages, accepts a snapshot, and rejects
-#      every broken copy and a key that did not sign the repository.
+#      every broken copy and a key that did not sign the repository. Trixie
+#      must offer the newest +trixie gospot-radio build if INCOMING has one,
+#      and no gospot-radio at all otherwise.
 #
 # Needs docker with an ARM binfmt handler (qemu-user-static), python3, gpg.
 # It pulls ubuntu:24.04 and the linux/arm/v7 debian:bookworm and
@@ -152,9 +154,15 @@ bookworm)
 trixie)
 	expect trixie ok "$base/site" trixie "$key"
 	apt-cache "${APT[@]}" policy gospot gospot-radio | grep -E '^[a-z]|Candidate'
-	candidate gospot "$WANT_GOSPOT" && ! apt-cache "${APT[@]}" show gospot-radio >/dev/null 2>&1 &&
-		echo "PASS trixie: gospot $WANT_GOSPOT offered, gospot-radio (Bookworm build) not offered" ||
-		{ echo "FAIL trixie: unexpected contents"; fails=$((fails + 1)); }
+	if [ -n "$WANT_RADIO_TRIXIE" ]; then
+		candidate gospot "$WANT_GOSPOT" && candidate gospot-radio "$WANT_RADIO_TRIXIE" &&
+			echo "PASS trixie: gospot $WANT_GOSPOT and the Trixie build gospot-radio $WANT_RADIO_TRIXIE offered" ||
+			{ echo "FAIL trixie: unexpected contents"; fails=$((fails + 1)); }
+	else
+		candidate gospot "$WANT_GOSPOT" && ! apt-cache "${APT[@]}" show gospot-radio >/dev/null 2>&1 &&
+			echo "PASS trixie: gospot $WANT_GOSPOT offered, gospot-radio (Bookworm build) not offered" ||
+			{ echo "FAIL trixie: unexpected contents"; fails=$((fails + 1)); }
+	fi
 	expect trixie-snapshot ok "$base/site" "trixie/snapshots/$SNAP_TAG" "$key"
 	expect trixie-tampered-packages fail "$base/tampered-packages" trixie "$key" 'Hash Sum mismatch|unexpected size|Mirror sync'
 	expect trixie-unsigned fail "$base/unsigned" trixie "$key" 'is not signed|NO_PUBKEY|does not have a Release file'
@@ -167,15 +175,17 @@ exit $fails
 CHECK
 mkdir "$tmp/keys" && cp "$tmp/site/gospot.gpg" "$tmp/other.gpg" "$tmp/keys/"
 
-# Expected versions, from INCOMING: the newest of each package, and the
+# Expected versions, from INCOMING: the newest of each package in a suite's
+# directory (gospot is built for bookworm and published in both), and the
 # gospot version of the second-newest release for the snapshot check.
-newest() {
-	find "$incoming" -name "$1_*_armhf.deb" -printf '%f\n' | sed "s/^$1_//; s/_armhf\.deb\$//" | sort -V | tail -1
+newest() { # newest PACKAGE SUITE
+	find "$incoming/$2" -name "$1_*_armhf.deb" -printf '%f\n' 2>/dev/null | sed "s/^$1_//; s/_armhf\.deb\$//" | sort -V | tail -1
 }
 snap_tag=$(find "$incoming/bookworm" -mindepth 1 -maxdepth 1 -type d -name 'deb-*' -printf '%f\n' | sort -t- -k2,2n | tail -2 | head -1)
 snap_dir=$incoming/bookworm/$snap_tag
 snap_deb=$(find "$snap_dir" -name 'gospot_*_armhf.deb')
-want=(-e WANT_GOSPOT="$(newest gospot)" -e WANT_RADIO="$(newest gospot-radio)"
+want=(-e WANT_GOSPOT="$(newest gospot bookworm)" -e WANT_RADIO="$(newest gospot-radio bookworm)"
+	-e WANT_RADIO_TRIXIE="$(newest gospot-radio trixie)"
 	-e SNAP_TAG="${snap_dir##*/}" -e SNAP_GOSPOT="$(basename "$snap_deb" | sed 's/^gospot_//; s/_armhf\.deb$//')")
 echo "expecting: ${want[*]}" >&2
 
