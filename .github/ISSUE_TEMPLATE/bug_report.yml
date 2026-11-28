@@ -1,0 +1,56 @@
+name: apt problem / Проблема с apt
+description: apt update or apt install fails against the GoSpot repository. / apt update или apt install падает на репозитории GoSpot.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the apt repository itself. Bugs in the dashboard or the radio services go to [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose).
+        **Security problems** (a key or checksum that does not match): report them [privately](https://github.com/shaposhnikoff/gospot-repo/security/advisories/new).
+
+        Эта форма — для самого apt-репозитория. Ошибки дашборда и радиослужб — в [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose).
+        **Уязвимости** (ключ или контрольная сумма не совпадают) — [приватно](https://github.com/shaposhnikoff/gospot-repo/security/advisories/new). Писать можно по-русски.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Что случилось?
+      description: The command you ran and what you expected. / Какую команду запускали и что ожидали.
+    validations:
+      required: true
+  - type: dropdown
+    id: suite
+    attributes:
+      label: Suite / Выпуск
+      options:
+        - bookworm
+        - trixie
+        - a snapshot / снимок (write which below / напишите какой ниже)
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Your source file / Ваш файл источника
+      description: Contents of `/etc/apt/sources.list.d/gospot.sources`. / Содержимое `/etc/apt/sources.list.d/gospot.sources`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output / Вывод
+      description: |
+        `sudo apt update` and `apt-cache policy gospot gospot-radio`, or the failing `apt install` output.
+        `sudo apt update` и `apt-cache policy gospot gospot-radio` или вывод упавшего `apt install`.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board and OS / Плата и ОС
+      placeholder: Raspberry Pi 3, Raspberry Pi OS Lite Bookworm armhf
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else / Что ещё

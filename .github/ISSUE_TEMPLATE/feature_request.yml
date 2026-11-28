@@ -1,0 +1,27 @@
+name: Feature request / Пожелание
+description: Suggest a change to how the apt repository is built or published. / Предложить изменение сборки или публикации apt-репозитория.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Package contents and new features of GoSpot itself belong in [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose).
+
+        Содержимое пакетов и новые функции самого GoSpot — в [gospot-radio](https://github.com/shaposhnikoff/gospot-radio/issues/new/choose). Писать можно по-русски.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Задача
+      description: What do you need that the repository does not offer? / Чего не хватает в репозитории?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / Как это могло бы работать
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Альтернативы
