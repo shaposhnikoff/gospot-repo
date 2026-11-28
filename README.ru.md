@@ -39,8 +39,12 @@ sudo apt install gospot gospot-radio
 Дальше обновление — обычный `sudo apt update && sudo apt upgrade`. Сверьте
 отпечаток ключа с указанным на [сайте](https://shaposhnikoff.github.io/gospot-repo/).
 
-**Trixie:** укажите `Suites: trixie`. Пока в этом выпуске только `gospot`;
-см. [Выпуски](#выпуски).
+**Trixie:** укажите `Suites: trixie`. В нём есть `gospot`, а `gospot-radio` —
+из релизов со сборкой для Trixie; см. [Выпуски](#выпуски).
+
+Пакет `gospot` сам ставит ключ и пишет этот источник на Bookworm и Trixie
+(`docs/INSTALL.ru.md` в gospot-radio), поэтому после первой установки файл
+ведёт пакет, а команды выше нужны только один раз.
 
 ### Откат
 
@@ -78,13 +82,18 @@ Workflow [`publish.yml`](.github/workflows/publish.yml) при каждом пр
    перечисляет не ровно его `.deb`, пропускается с предупреждением — скорее
    всего, он ещё загружается. Самые старые релизы (`deb-1` … `deb-4`)
    содержат только `gospot` и однострочный `SHA256SUMS`; они берутся как
-   есть.
+   есть. Каждый релиз разбивается по выпускам: `.deb`, чья версия
+   заканчивается на `+<выпуск>` для выпуска, отличного от `RELEASE_SUITE`
+   (`0.7.0-1+ci.42+trixie`), идёт в этот выпуск, все остальные — в
+   `RELEASE_SUITE`, каждый со своими строками `SHA256SUMS` (`version_suite` в
+   [`scripts/lib.sh`](scripts/lib.sh)).
 3. **Сборка** ([`scripts/build-repo.sh`](scripts/build-repo.sh), reprepro с
    [`conf/distributions`](conf/distributions)): каждый релиз сверяется со
    своим `SHA256SUMS` и должен содержать только `gospot` / `gospot-radio`
-   для `armhf`, иначе прогон падает, а опубликованный сайт остаётся прежним.
-   Релизы добавляются от старых к новым; после каждого выпуск сохраняется
-   снимком `<выпуск>/snapshots/<тег>`.
+   для `armhf`, каждый в выпуске, который называет его версия, иначе прогон
+   падает, а опубликованный сайт остаётся прежним. Релизы добавляются от
+   старых к новым, все выпуски одного релиза вместе; после каждого каждый
+   изменённый им выпуск сохраняется снимком `<выпуск>/snapshots/<тег>`.
 4. **Подпись:** каждый `Release` (выпусков и снимков) получает `InRelease`
    и `Release.gpg` ключом из секрета `GPG_PRIVATE_KEY`; перед публикацией
    скрипт проверяет каждую подпись через `gpgv`. Открытый ключ публикуется
@@ -109,21 +118,30 @@ reprepro хранит одну версию пакета на выпуск. Сн
 
 ### Выпуски
 
-Релизы CI собираются на **Bookworm**.
+Релизы CI собираются на **Bookworm** (`RELEASE_SUITE`). Настройка
+`CI_RADIO_SUITES` в gospot-radio может назвать и `trixie`; тогда в релизе
+есть второй `gospot-radio`, собранный на Trixie, с версией `<версия>+trixie`.
 
-- В `bookworm` попадают оба пакета.
-- В `trixie` — только `gospot`. `gospot` от выпуска не зависит (статический
-  Go-бинарник и Python-помощники; зависимости `python3 (>= 3.11)`,
-  `systemd`, `sudo`, `openssl`, `adduser`), поэтому сборка Bookworm
-  публикуется и там (`PORTABLE_PACKAGES` в `repo.conf`). `gospot-radio` —
-  нет: его D-Star-демоны связаны с wxWidgets и ALSA, у которых на armhf
-  ABI сменился при переходе Trixie на 64-битный `time_t`
+- В `bookworm` попадают `gospot` и сборка `gospot-radio` для Bookworm.
+- В `trixie` — `gospot` и только сборки `gospot-radio` с суффиксом
+  `+trixie`. `gospot` от выпуска не зависит (статический Go-бинарник и
+  Python-помощники; зависимости `python3 (>= 3.11)`, `systemd`, `sudo`,
+  `openssl`, `adduser`, `ca-certificates`) и собирается один раз, поэтому его
+  сборка Bookworm публикуется в обоих (`PORTABLE_PACKAGES` в `repo.conf`).
+  `gospot-radio` — нет: его D-Star-демоны связаны с wxWidgets и ALSA, у
+  которых на armhf ABI сменился при переходе Trixie на 64-битный `time_t`
   (`libwxbase3.2-1t64`, `libasound2t64`). Сборка Bookworm встала бы на
-  Trixie и потом работала бы неправильно, поэтому там её нет. Платы на
-  Trixie (образ GoSpot) остаются с тем `gospot-radio`, с которым собран
-  образ, пока CI gospot-radio не начнёт выпускать сборки Trixie; тогда их
-  нужно добавить под `trixie` в `scripts/fetch-releases.sh` и убрать
-  `gospot` из `PORTABLE_PACKAGES`.
+  Trixie и потом работала бы неправильно, поэтому там её не предлагают
+  никогда, а `build-repo.sh` отвергает сборку `+trixie` в `bookworm`. Релизы
+  без сборки Trixie добавляют в `trixie` только `gospot`; платы на Trixie
+  остаются со своим `gospot-radio` до первого релиза с ней.
+- Суффикс `+trixie` сортируется после обычной версии, поэтому плата,
+  переведённая с Bookworm на Trixie, обновляется до сборки Trixie того же
+  релиза.
+
+[`scripts/test-suites.sh`](scripts/test-suites.sh) проверяет это на
+фикстурных релизах с заглушкой `gh`: строки `--list`, разбиение при
+скачивании и (с docker) опубликованные `Packages` и снимки обоих выпусков.
 
 ## Настройка владельцем
 
@@ -208,6 +226,7 @@ scripts/fetch-releases.sh --list                 # что будет опубл�
 scripts/fetch-releases.sh /tmp/incoming          # скачать (gh, любой токен)
 scripts/build-repo.sh /tmp/incoming /tmp/site    # нужны reprepro и секретный ключ в GNUPGHOME
 scripts/test-local.sh /tmp/incoming              # полная проверка с одноразовыми ключами (docker + qemu)
+scripts/test-suites.sh                           # разбиение по выпускам на фикстурах (заглушка gh; docker для сборки)
 ```
 
 `test-local.sh` собирает сайт в `ubuntu:24.04` одноразовым ключом, отдаёт
